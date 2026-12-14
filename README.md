@@ -14,6 +14,16 @@ GitHub Actions pipeline that builds double-precision, C#-enabled [Godot Engine](
 - On-demand upstream sync
 <br><br>
 
+## Usage
+1. Run **Sync with Official Godot Repo** → pick upstream and target branch.
+2. Run **Build Custom Godot (Windows)** or **Build Custom Godot (Linux)** → pick branch.
+3. Download `godot-<branch>-<os>` from the artifacts.
+
+Artifacts hold the binaries, `GodotSharp/`, and the `.nupkg` files. For C# projects use those nupkgs — the official ones are single precision. Addons built for single precision might not load either.
+
+Cold builds take significantly longer, cached repeats are much faster.
+<br><br>
+
 ## Notes
 - **Godot 4.4+ recommended**
   - 3.x has no `precision` scons option.
@@ -26,16 +36,6 @@ GitHub Actions pipeline that builds double-precision, C#-enabled [Godot Engine](
 - The sync workflow pushes with the `SYNC_TOKEN` secret — a **fine-grained PAT** with **Contents** and **Workflows** read/write access.
   - The building workflows don't need it.
   - The token is passed explicitly to checkout, so a missing secret fails at checkout rather than falling back to `GITHUB_TOKEN`.
-<br><br>
-
-## Usage
-1. Run **Sync with Official Godot Repo** → pick upstream and target branch.
-2. Run **Build Custom Godot (Windows)** or **Build Custom Godot (Linux)** → pick branch.
-3. Download `godot-<branch>-<os>` from the artifacts.
-
-Artifacts hold the binaries, `GodotSharp/`, and the `.nupkg` files. For C# projects use those nupkgs — the official ones are single precision. Addons built for single precision might not load either.
-
-Cold builds take significantly longer, cached repeats are much faster.
 <br><br>
 
 ## Links
