@@ -5,7 +5,7 @@ GitHub Actions pipeline that builds double-precision, C#-enabled [Godot Engine](
 
 ## Features
 - Double precision (`f64`)
-- C# support
+- Readily supports C#
 - Jolt Physics (built-in on Godot 4.4+)
 - Windows, Linux (x86_64)
 - Production build, no debug symbols
