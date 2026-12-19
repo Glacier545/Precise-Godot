@@ -182,12 +182,20 @@ jobs:
             Remove-Item -Force
           Remove-Item bin/d3d12SDKLayers.dll -Force -ErrorAction SilentlyContinue
 
+      - name: Separate export templates
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path bin/templates | Out-Null
+          Get-ChildItem bin -File -Filter 'godot.*.template_*' |
+            Move-Item -Destination bin/templates
+
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
         with:
           name: godot-${{ inputs.godot_branch }}-windows
           path: |
             bin/godot.*
+            bin/templates/*
             bin/*.dll
             bin/GodotSharp/**
             nuget-local/*.nupkg

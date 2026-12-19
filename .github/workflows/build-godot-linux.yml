@@ -145,12 +145,18 @@ jobs:
           path: .scons_cache
           key: ${{ steps.scons-cache.outputs.cache-primary-key }}
 
+      - name: Separate export templates
+        run: |
+          mkdir -p bin/templates
+          find bin -maxdepth 1 -type f -name 'godot.*.template_*' -exec mv {} bin/templates/ \;
+
       - name: Upload Linux Build
         uses: actions/upload-artifact@v4
         with:
           name: godot-${{ inputs.godot_branch }}-linux
           path: |
             bin/godot.*
+            bin/templates/*
             bin/GodotSharp/**
             nuget-local/*.nupkg
           if-no-files-found: error
