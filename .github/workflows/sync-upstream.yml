@@ -4,16 +4,18 @@ on:
   workflow_dispatch:
     inputs:
       upstream_branch:
-        description: 'Official Godot branch'
-        required: true
-        default: '4.7'
+        description: 'Official Godot branch (empty = latest X.Y branch)'
+        required: false
+        default: ''
         type: string
-
       target_branch:
-        description: 'Your custom branch'
-        required: true
-        default: 'precise-4.7'
+        description: 'Your custom branch (empty = precise-<upstream version>)'
+        required: false
+        default: ''
         type: string
+  # Optional: run automatically every Monday
+  # schedule:
+  #   - cron: '0 3 * * 1'
 
 jobs:
   sync:
@@ -33,24 +35,44 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-      - name: Fetch Upstream
+      - name: Resolve Branches
+        env:
+          INPUT_UPSTREAM: ${{ inputs.upstream_branch }}
+          INPUT_TARGET: ${{ inputs.target_branch }}
         run: |
           git remote add upstream https://github.com/godotengine/godot.git
-          git fetch upstream '+refs/heads/*:refs/remotes/upstream/*'
+
+          UPSTREAM="$INPUT_UPSTREAM"
+          if [ -z "$UPSTREAM" ]; then
+            # Only branches named like 4.7 / 4.8 (skips master, 3.x, etc.), highest version wins
+            UPSTREAM=$(git ls-remote --heads upstream \
+              | sed 's#.*refs/heads/##' \
+              | grep -E '^[0-9]+\.[0-9]+$' \
+              | sort -V | tail -n1)
+          fi
+
+          if [ -z "$UPSTREAM" ]; then
+            echo "Could not determine upstream branch"
+            exit 1
+          fi
+
+          TARGET="${INPUT_TARGET:-precise-$UPSTREAM}"
+
+          echo "UPSTREAM_BRANCH=$UPSTREAM" >> "$GITHUB_ENV"
+          echo "TARGET_BRANCH=$TARGET" >> "$GITHUB_ENV"
+          echo "Syncing upstream/$UPSTREAM -> $TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Fetch Upstream
+        run: |
+          git fetch upstream \
+            "+refs/heads/$UPSTREAM_BRANCH:refs/remotes/upstream/$UPSTREAM_BRANCH"
 
       - name: Sync Selected Version
-        env:
-          UPSTREAM_BRANCH: ${{ inputs.upstream_branch }}
-          TARGET_BRANCH: ${{ inputs.target_branch }}
         run: |
-          git show-ref --verify --quiet \
-            "refs/remotes/upstream/$UPSTREAM_BRANCH" || {
-              echo "Invalid upstream branch"
-              exit 1
-            }
-
-          if git show-ref --verify --quiet "refs/heads/$TARGET_BRANCH"; then
-            git checkout "$TARGET_BRANCH"
+          # actions/checkout only creates the triggering branch locally,
+          # so existing branches must be looked up under origin/
+          if git show-ref --verify --quiet "refs/remotes/origin/$TARGET_BRANCH"; then
+            git checkout -B "$TARGET_BRANCH" "origin/$TARGET_BRANCH"
           else
             git checkout -b "$TARGET_BRANCH" "upstream/$UPSTREAM_BRANCH"
           fi
