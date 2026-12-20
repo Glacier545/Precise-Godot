@@ -10,9 +10,9 @@ on:
         type: string
 
       dotnet_sdk:
-        description: '.NET SDK version required by this Godot branch'
-        required: true
-        default: '8.0.x'
+        description: '.NET SDK version (empty = auto-detect, falls back to 8.0.x)'
+        required: false
+        default: ''
         type: string
 
       include_debug:
@@ -50,7 +50,7 @@ jobs:
             BRANCH=$(git ls-remote --heads "https://github.com/${{ github.repository }}.git" \
               | sed 's#.*refs/heads/##' \
               | grep -E '^precise-[0-9]+\.[0-9]+$' \
-              | sort -V | tail -n1)
+              | sort -V | tail -n1 || true)
           fi
 
           if [ -z "$BRANCH" ]; then
@@ -66,6 +66,19 @@ jobs:
         with:
           ref: ${{ env.GODOT_BRANCH }}
           fetch-depth: 1
+
+      - name: Resolve .NET SDK
+        shell: bash
+        env:
+          INPUT_DOTNET: ${{ inputs.dotnet_sdk }}
+        run: |
+          DOTNET="$INPUT_DOTNET"
+          if [ -z "$DOTNET" ]; then
+            TFM=$(grep -oE '<TargetFramework>net[0-9]+\.[0-9]+' modules/mono/glue/GodotSharp/GodotSharp/GodotSharp.csproj 2>/dev/null | head -n1 | sed -E 's/.*net//' || true)
+            DOTNET="${TFM:-8.0}.x"
+          fi
+          echo "DOTNET_SDK=$DOTNET" >> "$GITHUB_ENV"
+          echo ".NET SDK: $DOTNET" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Restore SCons Cache
         id: scons-cache
@@ -85,7 +98,7 @@ jobs:
       - name: Set up .NET SDK
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: ${{ inputs.dotnet_sdk }}
+          dotnet-version: ${{ env.DOTNET_SDK }}
 
       - name: Install SCons
         run: |
