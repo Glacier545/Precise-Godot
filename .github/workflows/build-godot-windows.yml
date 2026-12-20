@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       godot_branch:
-        description: 'Custom Godot branch to build (e.g. precise-4.7)'
-        required: true
-        default: 'precise-4.7'
+        description: 'Custom Godot branch to build (empty = latest precise-X.Y branch)'
+        required: false
+        default: ''
         type: string
 
       dotnet_sdk:
@@ -39,10 +39,32 @@ jobs:
     timeout-minutes: 360
 
     steps:
+      - name: Resolve Godot Branch
+        shell: bash
+        env:
+          INPUT_BRANCH: ${{ inputs.godot_branch }}
+        run: |
+          BRANCH="$INPUT_BRANCH"
+          if [ -z "$BRANCH" ]; then
+            # Highest precise-X.Y branch in this repo (works because the repo is public)
+            BRANCH=$(git ls-remote --heads "https://github.com/${{ github.repository }}.git" \
+              | sed 's#.*refs/heads/##' \
+              | grep -E '^precise-[0-9]+\.[0-9]+$' \
+              | sort -V | tail -n1)
+          fi
+
+          if [ -z "$BRANCH" ]; then
+            echo "Could not determine a precise-* branch"
+            exit 1
+          fi
+
+          echo "GODOT_BRANCH=$BRANCH" >> "$GITHUB_ENV"
+          echo "Building $BRANCH" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Checkout Custom Godot Repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.godot_branch }}
+          ref: ${{ env.GODOT_BRANCH }}
           fetch-depth: 1
 
       - name: Restore SCons Cache
@@ -50,9 +72,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .scons_cache
-          key: scons-${{ runner.os }}-${{ inputs.godot_branch }}-${{ github.run_id }}
+          key: scons-${{ runner.os }}-${{ env.GODOT_BRANCH }}-${{ github.run_id }}
           restore-keys: |
-            scons-${{ runner.os }}-${{ inputs.godot_branch }}-
+            scons-${{ runner.os }}-${{ env.GODOT_BRANCH }}-
             scons-${{ runner.os }}-
 
       - name: Set up Python
@@ -192,7 +214,7 @@ jobs:
       - name: Upload Windows Build
         uses: actions/upload-artifact@v4
         with:
-          name: godot-${{ inputs.godot_branch }}-windows
+          name: godot-${{ env.GODOT_BRANCH }}-windows
           path: |
             bin/godot.*
             bin/templates/*
